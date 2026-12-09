@@ -551,15 +551,20 @@ run_simulation <- function(scenario) {
 # CSV exports retain full precision; formatting is deferred to the LaTeX table.
 write_csv <- function(x,name) if (!is.null(x)) write.csv(x,file.path(output_dir,name),row.names=FALSE)
 plot_diagnostics <- function(overlap,performance) {
-  d <- overlap[overlap$Site>0,]; if (!nrow(d)) return(invisible(NULL))
+  d <- overlap; if (!nrow(d)) return(invisible(NULL))
   for (scenario in unique(d$Scenario)) {
-    x <- d[d$Scenario==scenario,]; labels <- paste0("S",x$Site,"/A",x$Arm)
-    labels <- factor(labels,levels=as.vector(t(outer(paste0("S",1:K),paste0("/A",0:1),paste0))))
+    x <- d[d$Scenario==scenario,]; pooled <- all(x$Site==0L)
+    if (pooled) {
+      labels <- factor(paste0("Pooled/A",x$Arm),levels=paste0("Pooled/A",0:1))
+    } else {
+      labels <- paste0("S",x$Site,"/A",x$Arm)
+      labels <- factor(labels,levels=as.vector(t(outer(paste0("S",1:K),paste0("/A",0:1),paste0))))
+    }
     grDevices::png(file.path(output_dir,paste0(scenario,"_overlap_diagnostics.png")),width=1800,height=1300,res=170)
     tryCatch({
       par(mfrow=c(2,2),mar=c(5,4,3,1))
       boxplot(x$ESS_fraction~labels,las=2,main="Effective sample size / observed arm size",ylab="ESS fraction",outline=FALSE)
-      boxplot(x$Target_joint_q01~labels,las=2,log="y",main="Target joint probability: 1st percentile",ylab="P(S=k,A=a | L)",outline=FALSE)
+      boxplot(x$Target_joint_q01~labels,las=2,log="y",main="Target joint probability: 1st percentile",ylab=if (pooled) "P(S>0,A=a | L)" else "P(S=k,A=a | L)",outline=FALSE)
       boxplot(x$Source_h_max~labels,las=2,log="y",main="Maximum observed transport weight",ylab="Weight",outline=FALSE)
       boxplot(x$Max_abs_SMD_after~labels,las=2,main="Maximum weighted covariate imbalance",ylab="Absolute SMD",outline=FALSE)
       abline(h=.1,lty=2,col="grey40")
